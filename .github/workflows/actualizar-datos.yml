@@ -1,0 +1,68 @@
+# Mantiene frescos los datos de la app en el repositorio.
+#
+# Por qué existe: la app desplegada en Streamlit Cloud sirve los CSV versionados en data/ y no
+# descarga nada por su cuenta (bajar 22 temporadas de Transfermarkt toma unos 20 minutos). Sin este
+# flujo, los pronósticos envejecen hasta que alguien corre descargar_datos.py en su equipo y hace
+# push a mano. Con él, partidos, próximos partidos y validación se actualizan solos después de cada
+# bloque de jornadas, y cada push redespliega la app.
+
+name: Actualizar datos de Liga MX
+
+on:
+  schedule:
+    # 12:00 UTC (6:00 en Ciudad de México) los lunes, tras las jornadas de fin de semana,
+    # y los jueves, tras las jornadas entre semana y antes de la siguiente.
+    - cron: "0 12 * * 1,4"
+  workflow_dispatch:  # permite lanzarlo a mano desde la pestaña Actions
+
+permissions:
+  contents: write
+
+concurrency:
+  group: actualizar-datos
+  cancel-in-progress: false
+
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+
+      # El HTML de Transfermarkt (~115 MB) no se versiona: se guarda entre corridas con el caché de
+      # Actions. La primera corrida lo descarga completo (~20 min); las siguientes solo vuelven a
+      # pedir la temporada en curso. La clave cambia en cada corrida para que siempre se guarde la
+      # versión más reciente, y restore-keys recupera la anterior.
+      - name: Recuperar caché de Transfermarkt
+        uses: actions/cache@v4
+        with:
+          path: data/cache
+          key: transfermarkt-${{ github.run_id }}
+          restore-keys: transfermarkt-
+
+      - name: Descargar partidos
+        run: python descargar_datos.py --refrescar
+
+      - name: Validar modelos
+        run: python modelos.py
+
+      - name: Confirmar y subir si hay datos nuevos
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/partidos.csv data/proximos.csv data/equipos.csv data/validacion_modelos.csv
+          if git diff --cached --quiet; then
+            echo "Los datos ya estaban al dia; no hay nada que confirmar."
+          else
+            git commit -m "Datos de Liga MX actualizados automaticamente"
+            git push
+            echo "Datos actualizados y subidos."
+          fi

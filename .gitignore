@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+venv/
+env/
+.env
+*.log
+
+# HTML descargado de Transfermarkt (~115 MB). Es solo un caché de descarga: el flujo de
+# GitHub Actions lo guarda con actions/cache y la app nunca lo lee.
+data/cache/
+# Datos crudos intermedios de la descarga; la app lee solo los CSV de data/
+data/raw/
