@@ -28,14 +28,13 @@ streamlit run app.py
 
 ## Datos
 
-Los CSV de `data/` vienen de Transfermarkt y football-data.co.uk. El flujo
-`.github/workflows/actualizar-datos.yml` los actualiza solo los lunes y jueves, y vuelve a validar los
-modelos. Para actualizarlos a mano:
+Los CSV de `data/` vienen de Transfermarkt y football-data.co.uk, y se actualizan por dos vías:
 
-```bash
-python descargar_datos.py --refrescar
-python modelos.py
-```
+- **Automática** (`actualizar_nube.py`, lunes y jueves en GitHub Actions): agrega resultados y momios nuevos
+  de football-data, revalida los modelos y sube los cambios.
+- **Completa** (`actualizar.bat`, desde un equipo propio): reconstruye todo desde Transfermarkt, con jornadas,
+  fases, calendario y otras competencias. Conviene correrla al menos al inicio de cada torneo y de la liguilla,
+  porque Transfermarkt no responde a los servidores de GitHub.
 
 ## Archivos
 
@@ -45,7 +44,9 @@ python modelos.py
 | `modelos.py` | Pi-ratings, CatBoost, Dixon-Coles, validación y pronóstico |
 | `historico.py` | Cálculos de la pestaña Histórico |
 | `statslab.py` | Cálculos de la pestaña Stats lab |
-| `descargar_datos.py` | Descarga y arma la base de datos |
+| `descargar_datos.py` | Descarga completa de la base de datos |
+| `actualizar_nube.py` | Actualización ligera, la que corre en GitHub |
+| `actualizar.bat` | Actualización completa y subida a GitHub con doble clic |
 
 Herramienta de análisis con fines académicos. Ningún pronóstico garantiza un resultado; apuesta solo lo
 que puedas permitirte perder.

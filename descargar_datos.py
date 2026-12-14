@@ -460,7 +460,9 @@ def agregar_contexto(liga: pd.DataFrame, calendario: pd.DataFrame, equipos: pd.D
         for clave, desde, hasta, ciudad, lat, lon, alt in SEDES_TEMPORALES:
             mudado = ((liga[f"clave_{lado}"] == clave)
                       & liga.fecha.between(pd.Timestamp(desde), pd.Timestamp(hasta))).to_numpy()
-            liga.loc[mudado, [f"ciudad_{lado}", f"lat_{lado}", f"lon_{lado}", f"altitud_{lado}"]] = [ciudad, lat, lon, alt]
+            # Columna por columna: asignarlas juntas, con texto y números, les cambia el tipo a todas
+            for col, valor in (("ciudad", ciudad), ("lat", lat), ("lon", lon), ("altitud", float(alt))):
+                liga.loc[mudado, f"{col}_{lado}"] = valor
     liga["dif_altitud"] = liga.altitud_local - liga.altitud_visitante
     liga["distancia_km"] = [distancia_km(a, b, c, e) for a, b, c, e in
                             zip(liga.lat_visitante, liga.lon_visitante, liga.lat_local, liga.lon_local)]
@@ -470,12 +472,9 @@ def agregar_contexto(liga: pd.DataFrame, calendario: pd.DataFrame, equipos: pd.D
 
 # ----------------------------------------------------------------------------- unir football-data
 
-def unir_football_data(liga: pd.DataFrame, fd: pd.DataFrame) -> pd.DataFrame:
-    """Mapea nombres de football-data a ids de Transfermarkt por votación
-    (misma fecha ±1 día y mismo marcador) y pega los momios."""
-    if fd.empty:
-        return liga
-
+def mapear_equipos(liga: pd.DataFrame, fd: pd.DataFrame) -> pd.DataFrame:
+    """Agrega a football-data los ids de Transfermarkt de cada equipo, por votación:
+    misma fecha ±1 día y mismo marcador."""
     jugados = liga.dropna(subset=["goles_local", "goles_visitante"])
     indice = defaultdict(list)
     for r in jugados.itertuples():
@@ -506,7 +505,15 @@ def unir_football_data(liga: pd.DataFrame, fd: pd.DataFrame) -> pd.DataFrame:
     sin_mapa = sorted(set(fd.fd_local[fd.local_id.isna()]) | set(fd.fd_visitante[fd.visitante_id.isna()]))
     if sin_mapa:
         print(f"   ! nombres de football-data sin equivalencia: {sin_mapa}")
+    return fd
 
+
+def unir_football_data(liga: pd.DataFrame, fd: pd.DataFrame) -> pd.DataFrame:
+    """Pega a cada partido los momios y el marcador de football-data."""
+    if fd.empty:
+        return liga
+
+    fd = mapear_equipos(liga, fd)
     mapa = (pd.concat([fd[["fd_local", "local_id"]].set_axis(["football_data", "tm_id"], axis=1),
                        fd[["fd_visitante", "visitante_id"]].set_axis(["football_data", "tm_id"], axis=1)])
             .dropna().drop_duplicates().sort_values("football_data"))
